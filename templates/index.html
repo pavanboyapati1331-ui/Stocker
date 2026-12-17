@@ -1,0 +1,2064 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stoker-A cloud based Stock Trading application using flask and AWS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-root: #070a10;
+      --bg-surface: #0d121c;
+      --bg-elevated: #131a29;
+      --bg-hover: #1a2336;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-blue: #387ed1;
+      --accent-blue-glow: rgba(56, 126, 209, 0.25);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.14);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.15);
+      --shadow-elevated: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg-root);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-surface); }
+    ::-webkit-scrollbar-thumb { background: #263248; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #364766; }
+
+    /* Shared UI Primitives */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 18px; border-radius: 8px; font-weight: 600; font-size: 13px;
+      border: 1px solid transparent; cursor: pointer; transition: all 0.18s ease;
+      text-decoration: none; white-space: nowrap;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #387ed1, #2563eb);
+      color: #fff; box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
+    }
+    .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .btn-outline {
+      background: rgba(255,255,255,0.03); color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .btn-outline:hover { background: var(--bg-hover); border-color: rgba(255,255,255,0.28); }
+    .btn-buy {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff;
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.3);
+    }
+    .btn-buy:hover { filter: brightness(1.1); }
+    .btn-sell {
+      background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff;
+      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.3);
+    }
+    .btn-sell:hover { filter: brightness(1.1); }
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b, #d97706); color: #090d16; font-weight: 700;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    .card-elevated {
+      background: linear-gradient(180deg, rgba(24, 32, 50, 0.92), rgba(13, 18, 28, 0.98));
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      box-shadow: var(--shadow-elevated);
+    }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .badge-green { background: var(--green-soft); color: #34d399; border: 1px solid rgba(16,185,129,0.28); }
+    .badge-red { background: var(--red-soft); color: #f87171; border: 1px solid rgba(239,68,68,0.28); }
+    .badge-blue { background: rgba(56,126,209,0.16); color: #60a5fa; border: 1px solid rgba(56,126,209,0.32); }
+    .badge-gold { background: var(--gold-soft); color: #fbbf24; border: 1px solid rgba(245,158,11,0.32); }
+
+    .pulse-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+      animation: pulseRing 1.8s infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    @keyframes tickGreen {
+      0% { background-color: rgba(16, 185, 129, 0.28); }
+      100% { background-color: transparent; }
+    }
+    @keyframes tickRed {
+      0% { background-color: rgba(239, 68, 68, 0.28); }
+      100% { background-color: transparent; }
+    }
+    .flash-up { animation: tickGreen 0.7s ease-out; }
+    .flash-down { animation: tickRed 0.7s ease-out; }
+
+    /* Top Live Market Tape */
+    .ticker-strip {
+      background: #05070c;
+      border-bottom: 1px solid var(--border);
+      height: 34px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      font-size: 11.5px;
+    }
+    .ticker-track {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      padding: 0 18px;
+      white-space: nowrap;
+      animation: marquee 48s linear infinite;
+    }
+    .ticker-track:hover { animation-play-state: paused; }
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* Navigation Bar */
+    .navbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(10, 14, 23, 0.88);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px;
+      height: 60px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 11px; cursor: pointer;
+    }
+    .brand-logo {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, #387ed1, #10b981);
+      display: grid; place-items: center;
+      box-shadow: 0 4px 16px rgba(56, 126, 209, 0.35);
+      font-weight: 800; color: #fff; font-size: 16px;
+    }
+    .brand-title { font-weight: 700; font-size: 14px; letter-spacing: -0.01em; line-height: 1.2; }
+    .brand-sub { font-size: 10.5px; color: var(--text-muted); }
+
+    .nav-links { display: flex; align-items: center; gap: 4px; }
+    .nav-tab {
+      background: transparent; border: none; color: var(--text-secondary);
+      padding: 8px 13px; border-radius: 8px; font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .nav-tab:hover { color: var(--text-primary); background: rgba(255,255,255,0.04); }
+    .nav-tab.active {
+      color: #60a5fa; background: rgba(56, 126, 209, 0.14); font-weight: 600;
+    }
+
+    /* Home Page */
+    .hero-bg {
+      position: relative;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(56, 126, 209, 0.16), transparent 45%),
+        radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.12), transparent 42%),
+        radial-gradient(circle at 50% 80%, rgba(245, 158, 11, 0.06), transparent 50%);
+    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+    .hero-grid {
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 36px;
+      padding: 56px 0 48px; align-items: center;
+    }
+    .hero-title {
+      font-size: clamp(28px, 4vw, 46px);
+      font-weight: 800; line-height: 1.12; letter-spacing: -0.03em;
+      margin: 16px 0 16px;
+      background: linear-gradient(135deg, #ffffff 30%, #93c5fd 70%, #34d399 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero-desc {
+      font-size: 15.5px; line-height: 1.65; color: var(--text-secondary);
+      max-width: 600px; margin-bottom: 26px;
+    }
+
+    /* Auth Card / Forms */
+    .form-group { margin-bottom: 14px; }
+    .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
+    .form-input {
+      width: 100%; padding: 11px 13px; border-radius: 9px;
+      background: #080c14; border: 1px solid var(--border-strong);
+      color: var(--text-primary); font-size: 13.5px; outline: none; transition: border 0.15s;
+    }
+    .form-input:focus { border-color: var(--accent-blue); box-shadow: 0 0 0 3px rgba(56,126,209,0.18); }
+
+    /* Benefits Section */
+    .section-title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .section-sub { font-size: 14px; color: var(--text-secondary); margin-bottom: 26px; }
+    .benefits-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px;
+    }
+    .benefit-card {
+      padding: 22px; transition: transform 0.2s, border-color 0.2s;
+    }
+    .benefit-card:hover { transform: translateY(-3px); border-color: rgba(56,126,209,0.45); }
+    .benefit-icon {
+      width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center;
+      margin-bottom: 14px; font-size: 19px;
+      background: rgba(56,126,209,0.14); border: 1px solid rgba(56,126,209,0.28);
+    }
+
+    /* Trading Terminal Layout (Zerodha Kite Style) */
+    .terminal-shell {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      height: calc(100vh - 94px);
+      overflow: hidden;
+    }
+    .marketwatch {
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; height: 100%; overflow: hidden;
+    }
+    .mw-search-box {
+      padding: 12px; border-bottom: 1px solid var(--border);
+    }
+    .mw-search-input {
+      width: 100%; padding: 9px 12px 9px 34px; border-radius: 8px;
+      background: #080c14; border: 1px solid var(--border);
+      color: var(--text-primary); font-size: 13px; outline: none;
+    }
+    .mw-search-input:focus { border-color: var(--accent-blue); }
+    .mw-tabs {
+      display: flex; gap: 4px; padding: 8px 10px; overflow-x: auto;
+      border-bottom: 1px solid var(--border); background: #0a0e17;
+    }
+    .mw-tab {
+      padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 600;
+      color: var(--text-secondary); background: transparent; border: 1px solid transparent;
+      cursor: pointer; white-space: nowrap;
+    }
+    .mw-tab.active {
+      color: #60a5fa; background: rgba(56,126,209,0.14); border-color: rgba(56,126,209,0.3);
+    }
+    .mw-list {
+      flex: 1; overflow-y: auto;
+    }
+    .mw-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.04);
+      cursor: pointer; position: relative; transition: background 0.12s;
+    }
+    .mw-row:hover { background: var(--bg-hover); }
+    .mw-row.selected {
+      background: rgba(56, 126, 209, 0.13);
+      border-left: 3px solid var(--accent-blue);
+    }
+    .mw-actions {
+      display: none; gap: 5px; align-items: center;
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: var(--bg-elevated); padding: 4px 6px; border-radius: 7px;
+      border: 1px solid var(--border-strong); box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+    }
+    .mw-row:hover .mw-actions { display: flex; }
+    .mini-btn {
+      width: 24px; height: 24px; border-radius: 5px; border: none;
+      font-size: 11px; font-weight: 700; cursor: pointer; color: #fff;
+      display: grid; place-items: center;
+    }
+
+    .workspace {
+      overflow-y: auto; padding: 18px 22px; background: var(--bg-root);
+    }
+    .terminal-main-grid {
+      display: grid; grid-template-columns: 1fr 370px; gap: 18px; align-items: start;
+    }
+
+    /* Duration Selector Pills */
+    .duration-bar {
+      display: inline-flex; background: #080c14; padding: 4px;
+      border-radius: 9px; border: 1px solid var(--border);
+    }
+    .dur-btn {
+      padding: 6px 14px; border-radius: 6px; border: none; background: transparent;
+      color: var(--text-secondary); font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .dur-btn.active {
+      background: var(--accent-blue); color: #fff;
+      box-shadow: 0 2px 10px rgba(56,126,209,0.4);
+    }
+
+    /* Chart Container */
+    .chart-wrap {
+      position: relative; width: 100%; height: 340px; margin-top: 12px;
+      background: linear-gradient(180deg, rgba(16, 22, 34, 0.7), rgba(8, 11, 18, 0.9));
+      border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    }
+    canvas#stockChart { width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+    /* Tables */
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .data-table th {
+      text-align: left; padding: 11px 14px; font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);
+      border-bottom: 1px solid var(--border); background: rgba(255,255,255,0.015);
+    }
+    .data-table td {
+      padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.045);
+    }
+    .data-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+    /* Modals & Toasts */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(4, 6, 12, 0.78);
+      backdrop-filter: blur(8px); z-index: 80;
+      display: grid; place-items: center; padding: 20px;
+    }
+    .modal-box { width: 100%; max-width: 440px; padding: 26px; position: relative; }
+
+    .toast-stack {
+      position: fixed; bottom: 22px; right: 22px; z-index: 100;
+      display: flex; flex-direction: column; gap: 10px; max-width: 380px;
+    }
+    .toast {
+      padding: 13px 16px; border-radius: 10px; font-size: 13px; font-weight: 500;
+      background: #131b2b; border: 1px solid var(--border-strong);
+      box-shadow: 0 14px 36px rgba(0,0,0,0.6);
+      display: flex; align-items: center; gap: 10px;
+      animation: slideUp 0.2s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(14px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    @media (max-width: 1120px) {
+      .terminal-shell { grid-template-columns: 1fr; height: auto; overflow: visible; }
+      .marketwatch { height: 400px; border-right: none; border-bottom: 1px solid var(--border); }
+      .terminal-main-grid { grid-template-columns: 1fr; }
+      .hero-grid { grid-template-columns: 1fr; }
+      .benefits-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 680px) {
+      .benefits-grid { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Continuous Real-Time Index & Stock Ticker Strip -->
+  <div class="ticker-strip">
+    <div id="top-ticker-track" class="ticker-track">
+      <span class="mono" style="color:var(--text-muted)">Connecting to Stoker Real-Time Market Stream...</span>
+    </div>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="navbar">
+    <div class="brand" onclick="navigateView('home')">
+      <div class="brand-logo">S</div>
+      <div>
+        <div class="brand-title">Stoker</div>
+        <div class="brand-sub">Stoker-A cloud based Stock Trading application using flask and AWS</div>
+      </div>
+    </div>
+
+    <!-- Indices Bar (Visible on Desktop) -->
+    <div id="header-indices" style="display:flex; gap:18px; align-items:center; font-size:12px;" class="mono"></div>
+
+    <!-- Navigation Controls -->
+    <div style="display:flex; align-items:center; gap:10px;">
+      <nav id="auth-nav-links" class="nav-links hidden">
+        <button class="nav-tab active" data-tab="terminal" onclick="switchTerminalTab('terminal')">Terminal &amp; Charts</button>
+        <button class="nav-tab" data-tab="dashboard" onclick="switchTerminalTab('dashboard')">Dashboard</button>
+        <button class="nav-tab" data-tab="holdings" onclick="switchTerminalTab('holdings')">Holdings</button>
+        <button class="nav-tab" data-tab="orders" onclick="switchTerminalTab('orders')">Orders</button>
+        <button class="nav-tab" data-tab="funds" onclick="switchTerminalTab('funds')">Wallets &amp; Funds</button>
+        <button class="nav-tab" data-tab="home" onclick="navigateView('home')">Home</button>
+      </nav>
+
+      <!-- Live Cloud Indicator -->
+      <div class="badge badge-green" title="Continuous Real-Time Data Fetching Unit">
+        <span class="pulse-dot"></span>
+        <span id="cloud-status-pill">LIVE STREAM</span>
+      </div>
+
+      <!-- Guest Buttons -->
+      <div id="guest-actions" style="display:flex; gap:8px;">
+        <button class="btn btn-outline" onclick="openAuthModal('login')">Log In</button>
+        <button class="btn btn-primary" onclick="openAuthModal('signup')">Sign Up ($100 Bonus)</button>
+      </div>
+
+      <!-- Authenticated Wallet & User Pill -->
+      <div id="user-actions" class="hidden" style="display:flex; align-items:center; gap:10px;">
+        <div style="display:flex; gap:8px; align-items:center; background:#0b101b; border:1px solid var(--border); padding:5px 10px; border-radius:9px;">
+          <div style="font-size:11px;">
+            <span style="color:var(--text-muted)">Main:</span>
+            <span id="nav-main-wallet" class="mono" style="font-weight:700; color:#fff;">$0.00</span>
+          </div>
+          <span style="color:var(--border-strong)">|</span>
+          <div style="font-size:11px;">
+            <span style="color:#fbbf24">Bonus:</span>
+            <span id="nav-bonus-wallet" class="mono" style="font-weight:700; color:#fbbf24;">$100.00</span>
+          </div>
+          <button class="btn btn-primary" style="padding:4px 10px; font-size:11px; border-radius:6px;" onclick="openAddMoneyModal()">+ Add Money</button>
+        </div>
+        <div style="font-size:12.5px; font-weight:600; color:var(--text-secondary);">
+          <span id="nav-username">Trader</span>
+        </div>
+        <button class="btn btn-outline" style="padding:7px 12px; font-size:12px;" onclick="logoutUser()">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== HOME PAGE VIEW ==================== -->
+  <main id="view-home" class="hero-bg">
+    <div class="container">
+      <!-- Hero Section -->
+      <section class="hero-grid">
+        <div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <span class="badge badge-blue">Flask + AWS Cloud Architecture</span>
+            <span class="badge badge-gold">🎁 $100.00 Demo Bonus on Signup</span>
+          </div>
+          <h1 class="hero-title">Stoker-A cloud based Stock Trading application using flask and AWS</h1>
+          <p class="hero-desc">
+            Experience institutional-grade equity trading inspired by Zerodha Kite. Stream continuous real-time market ticks, analyze multi-horizon Growth &amp; Downfall charts (1W, 1M, 1Y, 5Y), trade 70+ global &amp; Indian stocks instantly, and manage dual Main &amp; Bonus Wallets backed by AWS cloud persistence.
+          </p>
+          <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
+            <button id="hero-cta-primary" class="btn btn-primary" style="padding:13px 24px; font-size:14px;" onclick="handleHeroPrimary()">
+              Create Free Account &amp; Claim $100 Bonus
+            </button>
+            <button id="hero-cta-secondary" class="btn btn-outline" style="padding:13px 22px; font-size:14px;" onclick="openAuthModal('login')">
+              Log In to Trading Terminal
+            </button>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:30px;">
+            <div class="card" style="padding:14px;">
+              <div class="mono" style="font-size:20px; font-weight:700; color:#60a5fa;">70+</div>
+              <div style="font-size:12px; color:var(--text-secondary);">Global &amp; NSE Stocks</div>
+            </div>
+            <div class="card" style="padding:14px;">
+              <div class="mono" style="font-size:20px; font-weight:700; color:#34d399;">1.6s</div>
+              <div style="font-size:12px; color:var(--text-secondary);">Real-Time SSE Tick Feed</div>
+            </div>
+            <div class="card" style="padding:14px;">
+              <div class="mono" style="font-size:20px; font-weight:700; color:#fbbf24;">$100.00</div>
+              <div style="font-size:12px; color:var(--text-secondary);">Instant Signup Bonus Wallet</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Elevated Interactive Home Auth + Live Market Preview Card -->
+        <div class="card-elevated" style="padding:24px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div>
+              <div style="font-size:15px; font-weight:700;">Quick Access Portal</div>
+              <div style="font-size:12px; color:var(--text-muted);" id="aws-mode-label">AWS Cloud Storage Ready</div>
+            </div>
+            <div style="display:flex; background:#080c14; padding:3px; border-radius:8px; border:1px solid var(--border);">
+              <button id="home-tab-signup" class="dur-btn active" onclick="toggleHomeAuth('signup')">Sign Up</button>
+              <button id="home-tab-login" class="dur-btn" onclick="toggleHomeAuth('login')">Log In</button>
+            </div>
+          </div>
+
+          <!-- Home Inline Signup Form -->
+          <form id="home-signup-form" onsubmit="submitSignup(event, 'home')">
+            <div class="form-group">
+              <label class="form-label">Username</label>
+              <input type="text" id="home-su-username" class="form-input" placeholder="e.g. AlexTrader" required minlength="2" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Email Address</label>
+              <input type="email" id="home-su-email" class="form-input" placeholder="you@example.com" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Password</label>
+              <input type="password" id="home-su-password" class="form-input" placeholder="Minimum 6 characters" required minlength="6" />
+            </div>
+            <div id="home-su-err" style="color:#f87171; font-size:12px; margin-bottom:10px;" class="hidden"></div>
+            <button type="submit" class="btn btn-primary" style="width:100%; padding:12px;">
+              Sign Up &amp; Get $100.00 Demo Bonus
+            </button>
+          </form>
+
+          <!-- Home Inline Login Form -->
+          <form id="home-login-form" class="hidden" onsubmit="submitLogin(event, 'home')">
+            <div class="form-group">
+              <label class="form-label">Email Address</label>
+              <input type="email" id="home-li-email" class="form-input" placeholder="you@example.com" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Password</label>
+              <input type="password" id="home-li-password" class="form-input" placeholder="Enter your password" required />
+            </div>
+            <div id="home-li-err" style="color:#f87171; font-size:12px; margin-bottom:10px;" class="hidden"></div>
+            <button type="submit" class="btn btn-primary" style="width:100%; padding:12px;">
+              Log In to Terminal
+            </button>
+          </form>
+
+          <!-- Live Featured Mini Watchlist -->
+          <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border);">
+            <div style="display:flex; justify-content:space-between; font-size:11.5px; color:var(--text-muted); margin-bottom:10px;">
+              <span>LIVE MARKET PULSE</span>
+              <span>REAL-TIME</span>
+            </div>
+            <div id="home-live-preview" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Benefits of Stocks Section -->
+      <section style="padding: 36px 0 64px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; margin-bottom:24px;">
+          <div>
+            <span class="badge badge-green" style="margin-bottom:8px;">WHY INVEST IN EQUITIES</span>
+            <h2 class="section-title">Benefits of Stock Market Investing</h2>
+            <p class="section-sub" style="margin-bottom:0;">Discover how owning shares in world-leading companies builds enduring wealth.</p>
+          </div>
+        </div>
+
+        <div class="benefits-grid">
+          <div class="card benefit-card">
+            <div class="benefit-icon">📈</div>
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;">Exponential Wealth Compounding</h3>
+            <p style="font-size:13.5px; color:var(--text-secondary); line-height:1.6;">
+              Historically, equities have outperformed savings accounts and bonds over multi-year horizons by compounding earnings growth year after year.
+            </p>
+          </div>
+          <div class="card benefit-card">
+            <div class="benefit-icon">🛡️</div>
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;">Powerful Inflation Hedge</h3>
+            <p style="font-size:13.5px; color:var(--text-secondary); line-height:1.6;">
+              Strong businesses adjust pricing with inflation, protecting your purchasing power and growing real portfolio value over 1Y and 5Y cycles.
+            </p>
+          </div>
+          <div class="card benefit-card">
+            <div class="benefit-icon">⚡</div>
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;">High Market Liquidity</h3>
+            <p style="font-size:13.5px; color:var(--text-secondary); line-height:1.6;">
+              Unlike real estate or locked deposits, stocks can be bought or sold within seconds at transparent live market prices with proceeds credited immediately.
+            </p>
+          </div>
+          <div class="card benefit-card">
+            <div class="benefit-icon">💰</div>
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;">Passive Dividend Income</h3>
+            <p style="font-size:13.5px; color:var(--text-secondary); line-height:1.6;">
+              Blue-chip companies distribute regular profits to shareholders as dividends, creating steady cashflow alongside capital appreciation.
+            </p>
+          </div>
+          <div class="card benefit-card">
+            <div class="benefit-icon">🌐</div>
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;">Global Sector Diversification</h3>
+            <p style="font-size:13.5px; color:var(--text-secondary); line-height:1.6;">
+              Spread risk across AI, Semiconductors, Healthcare, Banking, Energy, and Indian NSE leaders from one unified cloud terminal.
+            </p>
+          </div>
+          <div class="card benefit-card">
+            <div class="benefit-icon">☁️</div>
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;">Zero-Friction Cloud Execution</h3>
+            <p style="font-size:13.5px; color:var(--text-secondary); line-height:1.6;">
+              Powered by Python Flask &amp; AWS DynamoDB cloud storage, test strategies risk-free with your $100 Signup Bonus before scaling with Main Wallet funds.
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ==================== TRADING TERMINAL VIEW (POST-LOGIN) ==================== -->
+  <section id="view-terminal" class="terminal-shell hidden">
+    <!-- Left MarketWatch Sidebar (Kite Style) -->
+    <aside class="marketwatch">
+      <div class="mw-search-box">
+        <div style="position:relative;">
+          <span style="position:absolute; left:11px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:13px;">🔍</span>
+          <input
+            type="text"
+            id="stock-search-input"
+            class="mw-search-input"
+            placeholder="Search 70+ stocks (e.g. NVDA, AAPL, TCS)..."
+            oninput="renderWatchlist()"
+          />
+        </div>
+      </div>
+      <div class="mw-tabs" id="sector-tabs">
+        <button class="mw-tab active" data-sector="ALL" onclick="setSectorFilter('ALL')">All (70+)</button>
+        <button class="mw-tab" data-sector="WATCHLIST" onclick="setSectorFilter('WATCHLIST')">★ Watchlist</button>
+        <button class="mw-tab" data-sector="TECH" onclick="setSectorFilter('TECH')">Tech &amp; AI</button>
+        <button class="mw-tab" data-sector="FINANCE" onclick="setSectorFilter('FINANCE')">Finance</button>
+        <button class="mw-tab" data-sector="HEALTH" onclick="setSectorFilter('HEALTH')">Healthcare</button>
+        <button class="mw-tab" data-sector="NSE" onclick="setSectorFilter('NSE')">Indian NSE</button>
+      </div>
+      <div class="mw-list" id="marketwatch-list"></div>
+    </aside>
+
+    <!-- Main Right Workspace -->
+    <div class="workspace">
+      <!-- Sub-tab: Terminal & Charts -->
+      <div id="tab-terminal">
+        <div class="terminal-main-grid">
+          <!-- Left Column: Selected Stock Chart & Stats -->
+          <div style="display:flex; flex-direction:column; gap:16px;">
+            <div class="card-elevated" style="padding:20px;">
+              <!-- Stock Title & Live Price Header -->
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">
+                <div>
+                  <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <h2 id="sel-symbol" style="font-size:24px; font-weight:800; letter-spacing:-0.02em;">AAPL</h2>
+                    <span id="sel-exchange" class="badge badge-blue">NASDAQ</span>
+                    <span id="sel-sector" class="badge" style="background:rgba(255,255,255,0.06); color:var(--text-secondary);">Technology</span>
+                    <button id="sel-star-btn" class="btn btn-outline" style="padding:4px 9px; font-size:12px;" onclick="toggleWatchlist(selectedSymbol)">★ Watchlist</button>
+                  </div>
+                  <div id="sel-name" style="font-size:13.5px; color:var(--text-secondary); margin-top:4px;">Apple Inc.</div>
+                </div>
+
+                <div style="text-align:right;">
+                  <div id="sel-price" class="mono" style="font-size:28px; font-weight:800;">$228.50</div>
+                  <div id="sel-change" class="mono" style="font-size:13px; font-weight:600; margin-top:2px;">+$0.00 (0.00%)</div>
+                </div>
+              </div>
+
+              <!-- Duration Controls & Growth/Downfall Summary -->
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:18px; padding-top:14px; border-top:1px solid var(--border);">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <span style="font-size:12px; color:var(--text-muted); font-weight:600;">DURATION:</span>
+                  <div class="duration-bar">
+                    <button class="dur-btn" data-dur="1W" onclick="setChartDuration('1W')">1W</button>
+                    <button class="dur-btn active" data-dur="1M" onclick="setChartDuration('1M')">1M</button>
+                    <button class="dur-btn" data-dur="1Y" onclick="setChartDuration('1Y')">1Y</button>
+                    <button class="dur-btn" data-dur="5Y" onclick="setChartDuration('5Y')">5Y</button>
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                  <span id="chart-trend-badge" class="badge badge-green">GROWTH +0.00%</span>
+                  <span id="chart-source-label" style="font-size:11px; color:var(--text-muted);">Live Feed</span>
+                </div>
+              </div>
+
+              <!-- Interactive Growth & Downfall Canvas Chart -->
+              <div class="chart-wrap">
+                <canvas id="stockChart"></canvas>
+                <div id="chart-tooltip" class="hidden" style="position:absolute; pointer-events:none; background:rgba(13,18,28,0.95); border:1px solid var(--border-strong); padding:7px 10px; border-radius:8px; font-size:11.5px; box-shadow:0 8px 20px rgba(0,0,0,0.5);"></div>
+              </div>
+
+              <!-- Period & Fundamentals Grid -->
+              <div style="display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:10px; margin-top:14px;">
+                <div style="background:#0a0e17; padding:10px; border-radius:9px; border:1px solid var(--border);">
+                  <div style="font-size:10.5px; color:var(--text-muted);">DAY HIGH</div>
+                  <div id="stat-high" class="mono" style="font-size:13px; font-weight:600; margin-top:3px;">-</div>
+                </div>
+                <div style="background:#0a0e17; padding:10px; border-radius:9px; border:1px solid var(--border);">
+                  <div style="font-size:10.5px; color:var(--text-muted);">DAY LOW</div>
+                  <div id="stat-low" class="mono" style="font-size:13px; font-weight:600; margin-top:3px;">-</div>
+                </div>
+                <div style="background:#0a0e17; padding:10px; border-radius:9px; border:1px solid var(--border);">
+                  <div style="font-size:10.5px; color:var(--text-muted);" id="stat-period-label">1M RANGE</div>
+                  <div id="stat-period-range" class="mono" style="font-size:12px; font-weight:600; margin-top:3px;">-</div>
+                </div>
+                <div style="background:#0a0e17; padding:10px; border-radius:9px; border:1px solid var(--border);">
+                  <div style="font-size:10.5px; color:var(--text-muted);">MARKET CAP</div>
+                  <div id="stat-cap" class="mono" style="font-size:13px; font-weight:600; margin-top:3px;">-</div>
+                </div>
+                <div style="background:#0a0e17; padding:10px; border-radius:9px; border:1px solid var(--border);">
+                  <div style="font-size:10.5px; color:var(--text-muted);">P/E RATIO</div>
+                  <div id="stat-pe" class="mono" style="font-size:13px; font-weight:600; margin-top:3px;">-</div>
+                </div>
+                <div style="background:#0a0e17; padding:10px; border-radius:9px; border:1px solid var(--border);">
+                  <div style="font-size:10.5px; color:var(--text-muted);">VOLUME</div>
+                  <div id="stat-vol" class="mono" style="font-size:13px; font-weight:600; margin-top:3px;">-</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Market Depth / Quick Stock Explorer Card -->
+            <div class="card" style="padding:18px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <h3 style="font-size:14px; font-weight:700;">Live Bid / Ask &amp; Holding Snapshot</h3>
+                <span class="mono" style="font-size:11.5px; color:var(--text-muted);" id="depth-symbol">AAPL</span>
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:12px;">
+                <div style="background:#080c14; padding:12px; border-radius:10px; border:1px solid var(--border);">
+                  <div style="font-size:11px; color:var(--text-muted);">LIVE BID PRICE</div>
+                  <div id="depth-bid" class="mono" style="font-size:16px; font-weight:700; color:#34d399; margin-top:4px;">$0.00</div>
+                </div>
+                <div style="background:#080c14; padding:12px; border-radius:10px; border:1px solid var(--border);">
+                  <div style="font-size:11px; color:var(--text-muted);">LIVE ASK PRICE</div>
+                  <div id="depth-ask" class="mono" style="font-size:16px; font-weight:700; color:#f87171; margin-top:4px;">$0.00</div>
+                </div>
+                <div style="background:#080c14; padding:12px; border-radius:10px; border:1px solid var(--border);">
+                  <div style="font-size:11px; color:var(--text-muted);">YOUR OWNED SHARES</div>
+                  <div id="depth-owned" class="mono" style="font-size:16px; font-weight:700; color:#60a5fa; margin-top:4px;">0 shares</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Zerodha Kite-style Buy / Sell Order Ticket -->
+          <div class="card-elevated" style="padding:20px; position:sticky; top:16px;">
+            <!-- BUY / SELL Segmented Toggle -->
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; background:#080c14; padding:4px; border-radius:10px; border:1px solid var(--border); margin-bottom:16px;">
+              <button id="order-mode-buy" class="btn btn-buy" style="padding:9px;" onclick="setOrderSide('BUY')">BUY</button>
+              <button id="order-mode-sell" class="btn btn-outline" style="padding:9px; border-color:transparent;" onclick="setOrderSide('SELL')">SELL</button>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+              <div>
+                <div style="font-size:15px; font-weight:700;" id="ticket-title">Buy AAPL</div>
+                <div style="font-size:11.5px; color:var(--text-muted);" id="ticket-subtitle">Apple Inc. • NASDAQ</div>
+              </div>
+              <div class="mono" style="font-size:16px; font-weight:700; color:#60a5fa;" id="ticket-unit-price">$228.50</div>
+            </div>
+
+            <!-- Order Type -->
+            <div class="form-group">
+              <label class="form-label">Order Execution Type</label>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <button type="button" class="mw-tab active" id="otype-market" onclick="setOrderType('MARKET')" style="padding:8px; text-align:center;">MARKET (Instant)</button>
+                <button type="button" class="mw-tab" id="otype-limit" onclick="setOrderType('LIMIT')" style="padding:8px; text-align:center;">CNC / Delivery</button>
+              </div>
+            </div>
+
+            <!-- Quantity Needed by User -->
+            <div class="form-group">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <label class="form-label" style="margin-bottom:0;">Quantity (Number of Stocks)</label>
+                <span class="mono" style="font-size:11px; color:var(--text-muted);" id="ticket-owned-hint">Owned: 0</span>
+              </div>
+              <input
+                type="number"
+                id="order-qty-input"
+                class="form-input mono"
+                value="1"
+                min="1"
+                step="1"
+                oninput="updateOrderCalculation()"
+              />
+              <div style="display:flex; gap:6px; margin-top:8px;">
+                <button type="button" class="mw-tab" onclick="setOrderQty(1)">1</button>
+                <button type="button" class="mw-tab" onclick="setOrderQty(5)">5</button>
+                <button type="button" class="mw-tab" onclick="setOrderQty(10)">10</button>
+                <button type="button" class="mw-tab" onclick="setOrderQty(25)">25</button>
+                <button type="button" class="mw-tab" onclick="setMaxQty()">MAX</button>
+              </div>
+            </div>
+
+            <!-- Wallet Source Selector (Shown for BUY) -->
+            <div id="wallet-source-group" class="form-group">
+              <label class="form-label">Payment Wallet</label>
+              <select id="order-wallet-source" class="form-input" onchange="updateOrderCalculation()">
+                <option value="AUTO">Auto (Bonus Wallet + Main Wallet)</option>
+                <option value="BONUS">Bonus Wallet Only</option>
+                <option value="MAIN">Main Wallet Only</option>
+              </select>
+            </div>
+
+            <!-- Calculation Breakdown Box -->
+            <div style="background:#080c14; border:1px solid var(--border-strong); border-radius:11px; padding:14px; margin:16px 0;">
+              <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-secondary); margin-bottom:6px;">
+                <span>Cost per Stock</span>
+                <span class="mono" id="calc-unit-price">$228.50</span>
+              </div>
+              <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-secondary); margin-bottom:6px;">
+                <span>Quantity</span>
+                <span class="mono" id="calc-qty">× 1</span>
+              </div>
+              <div style="height:1px; background:var(--border); margin:8px 0;"></div>
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:13px; font-weight:700;" id="calc-total-label">Total Amount to Buy</span>
+                <span class="mono" style="font-size:18px; font-weight:800; color:#fff;" id="calc-total-amount">$228.50</span>
+              </div>
+              <div id="calc-sell-pnl" class="hidden" style="display:flex; justify-content:space-between; font-size:12px; margin-top:8px;">
+                <span style="color:var(--text-muted);">Est. Realized P&amp;L</span>
+                <span class="mono" id="calc-sell-pnl-val">$0.00</span>
+              </div>
+            </div>
+
+            <!-- Available Balances Summary -->
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; font-size:11.5px;">
+              <div style="background:rgba(56,126,209,0.08); border:1px solid rgba(56,126,209,0.2); padding:8px 10px; border-radius:8px;">
+                <div style="color:var(--text-muted);">Main Wallet</div>
+                <div id="ticket-main-bal" class="mono" style="font-weight:700; color:#fff; margin-top:2px;">$0.00</div>
+              </div>
+              <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.2); padding:8px 10px; border-radius:8px;">
+                <div style="color:#fbbf24;">Bonus Wallet</div>
+                <div id="ticket-bonus-bal" class="mono" style="font-weight:700; color:#fbbf24; margin-top:2px;">$100.00</div>
+              </div>
+            </div>
+
+            <button id="execute-trade-btn" class="btn btn-buy" style="width:100%; padding:13px; font-size:14px;" onclick="executeTrade()">
+              BUY 1 AAPL
+            </button>
+            <button type="button" class="btn btn-outline" style="width:100%; margin-top:8px; padding:9px; font-size:12px;" onclick="openAddMoneyModal()">
+              + Add Money to Main Wallet
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-tab: Dashboard -->
+      <div id="tab-dashboard" class="hidden">
+        <h2 class="section-title">Portfolio &amp; Market Dashboard</h2>
+        <p class="section-sub">Real-time equity valuation, wallet balances, and market movers.</p>
+
+        <div style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:14px; margin-bottom:20px;">
+          <div class="card" style="padding:18px;">
+            <div style="font-size:12px; color:var(--text-muted);">CURRENT PORTFOLIO VALUE</div>
+            <div id="dash-curr-val" class="mono" style="font-size:24px; font-weight:800; margin-top:6px;">$0.00</div>
+            <div id="dash-invested" class="mono" style="font-size:12px; color:var(--text-secondary); margin-top:4px;">Invested: $0.00</div>
+          </div>
+          <div class="card" style="padding:18px;">
+            <div style="font-size:12px; color:var(--text-muted);">OVERALL P&amp;L</div>
+            <div id="dash-overall-pnl" class="mono" style="font-size:24px; font-weight:800; margin-top:6px;">$0.00</div>
+            <div id="dash-day-pnl" class="mono" style="font-size:12px; color:var(--text-secondary); margin-top:4px;">Day P&amp;L: $0.00</div>
+          </div>
+          <div class="card" style="padding:18px; border-color:rgba(56,126,209,0.35);">
+            <div style="font-size:12px; color:#60a5fa;">MAIN WALLET BALANCE</div>
+            <div id="dash-main-wallet" class="mono" style="font-size:24px; font-weight:800; margin-top:6px;">$0.00</div>
+            <button class="btn btn-primary" style="margin-top:8px; padding:5px 10px; font-size:11px;" onclick="openAddMoneyModal()">+ Add Money</button>
+          </div>
+          <div class="card" style="padding:18px; border-color:rgba(245,158,11,0.35);">
+            <div style="font-size:12px; color:#fbbf24;">BONUS WALLET ($100 DEMO)</div>
+            <div id="dash-bonus-wallet" class="mono" style="font-size:24px; font-weight:800; color:#fbbf24; margin-top:6px;">$100.00</div>
+            <div style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">Ready for instant demo trades</div>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px;">
+          <div class="card" style="padding:18px;">
+            <h3 style="font-size:15px; font-weight:700; margin-bottom:12px; color:#34d399;">Top Market Gainers (Live)</h3>
+            <div id="dash-gainers"></div>
+          </div>
+          <div class="card" style="padding:18px;">
+            <h3 style="font-size:15px; font-weight:700; margin-bottom:12px; color:#f87171;">Top Market Losers (Live)</h3>
+            <div id="dash-losers"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-tab: Holdings -->
+      <div id="tab-holdings" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+          <div>
+            <h2 class="section-title">Your Equity Holdings</h2>
+            <p class="section-sub" style="margin-bottom:0;">Live mark-to-market valuation updated every tick. Sell proceeds credit to your Main Wallet.</p>
+          </div>
+          <button class="btn btn-primary" onclick="switchTerminalTab('terminal')">+ Trade Stocks</button>
+        </div>
+        <div class="card" style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>Qty</th>
+                <th>Avg Buy Cost</th>
+                <th>Live Price (LTP)</th>
+                <th>Invested</th>
+                <th>Current Value</th>
+                <th>Net P&amp;L</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="holdings-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sub-tab: Orders -->
+      <div id="tab-orders" class="hidden">
+        <h2 class="section-title">Executed Order Book</h2>
+        <p class="section-sub">Complete history of all BUY &amp; SELL orders persisted to cloud storage.</p>
+        <div class="card" style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Time (UTC)</th>
+                <th>Symbol</th>
+                <th>Side</th>
+                <th>Qty</th>
+                <th>Exec Price</th>
+                <th>Total Amount</th>
+                <th>Wallet Used / Credited</th>
+                <th>Realized P&amp;L</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="orders-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sub-tab: Wallets & Funds -->
+      <div id="tab-funds" class="hidden">
+        <h2 class="section-title">Wallets &amp; Cloud Funds</h2>
+        <p class="section-sub">Add funds to your Main Wallet anytime, and track your $100.00 Signup Demo Bonus in your Bonus Wallet.</p>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:22px;">
+          <div class="card-elevated" style="padding:24px; border-color:rgba(56,126,209,0.4);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="badge badge-blue">MAIN WALLET</span>
+              <span style="font-size:12px; color:var(--text-muted);">Deposits &amp; Sale Proceeds</span>
+            </div>
+            <div id="funds-main-bal" class="mono" style="font-size:34px; font-weight:800; margin:14px 0;">$0.00</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+              <button class="mw-tab" onclick="quickAddMoney(100)">+ $100</button>
+              <button class="mw-tab" onclick="quickAddMoney(500)">+ $500</button>
+              <button class="mw-tab" onclick="quickAddMoney(1000)">+ $1,000</button>
+              <button class="mw-tab" onclick="quickAddMoney(5000)">+ $5,000</button>
+            </div>
+            <button class="btn btn-primary" onclick="openAddMoneyModal()">Add Custom Amount to Main Wallet</button>
+          </div>
+
+          <div class="card-elevated" style="padding:24px; border-color:rgba(245,158,11,0.4);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="badge badge-gold">BONUS WALLET</span>
+              <span style="font-size:12px; color:var(--text-muted);">Signup Demo Bonus</span>
+            </div>
+            <div id="funds-bonus-bal" class="mono" style="font-size:34px; font-weight:800; color:#fbbf24; margin:14px 0;">$100.00</div>
+            <p style="font-size:13px; color:var(--text-secondary); line-height:1.55;">
+              Your $100.00 Signup Demo Bonus is stored separately in your Bonus Wallet. Use it directly to buy stocks; when you sell stocks, the received cash is credited to your Main Wallet.
+            </p>
+          </div>
+        </div>
+
+        <div class="card" style="overflow-x:auto;">
+          <div style="padding:14px 16px; border-bottom:1px solid var(--border); font-weight:700; font-size:14px;">Wallet Transaction Ledger</div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tx ID</th>
+                <th>Time (UTC)</th>
+                <th>Type</th>
+                <th>Wallet</th>
+                <th>Amount</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody id="tx-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== AUTH MODAL ==================== -->
+  <div id="auth-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeAuthModal()">
+    <div class="card-elevated modal-box">
+      <button onclick="closeAuthModal()" style="position:absolute; right:16px; top:14px; background:none; border:none; color:var(--text-muted); font-size:20px; cursor:pointer;">✕</button>
+      <div style="display:flex; gap:8px; margin-bottom:18px;">
+        <button id="modal-tab-login" class="btn btn-outline" style="flex:1;" onclick="switchAuthModalMode('login')">Log In</button>
+        <button id="modal-tab-signup" class="btn btn-primary" style="flex:1;" onclick="switchAuthModalMode('signup')">Sign Up ($100 Bonus)</button>
+      </div>
+
+      <!-- Modal Login -->
+      <form id="modal-login-form" class="hidden" onsubmit="submitLogin(event, 'modal')">
+        <h3 style="font-size:18px; font-weight:700; margin-bottom:4px;">Welcome back to Stoker</h3>
+        <p style="font-size:12.5px; color:var(--text-secondary); margin-bottom:16px;">Log in with your email and password.</p>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input type="email" id="modal-li-email" class="form-input" required placeholder="you@example.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" id="modal-li-password" class="form-input" required placeholder="Password" />
+        </div>
+        <div id="modal-li-err" style="color:#f87171; font-size:12px; margin-bottom:10px;" class="hidden"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%; padding:12px;">Log In</button>
+      </form>
+
+      <!-- Modal Signup -->
+      <form id="modal-signup-form" onsubmit="submitSignup(event, 'modal')">
+        <h3 style="font-size:18px; font-weight:700; margin-bottom:4px;">Create Stoker Cloud Account</h3>
+        <p style="font-size:12.5px; color:var(--text-secondary); margin-bottom:16px;">Receive an instant <strong style="color:#fbbf24;">$100.00 demo bonus</strong> in your Bonus Wallet.</p>
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input type="text" id="modal-su-username" class="form-input" required minlength="2" placeholder="Trader name" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input type="email" id="modal-su-email" class="form-input" required placeholder="you@example.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" id="modal-su-password" class="form-input" required minlength="6" placeholder="Min 6 characters" />
+        </div>
+        <div id="modal-su-err" style="color:#f87171; font-size:12px; margin-bottom:10px;" class="hidden"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%; padding:12px;">Sign Up &amp; Claim $100 Bonus</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== ADD MONEY MODAL ==================== -->
+  <div id="add-money-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeAddMoneyModal()">
+    <div class="card-elevated modal-box">
+      <button onclick="closeAddMoneyModal()" style="position:absolute; right:16px; top:14px; background:none; border:none; color:var(--text-muted); font-size:20px; cursor:pointer;">✕</button>
+      <span class="badge badge-blue" style="margin-bottom:10px;">MAIN WALLET DEPOSIT</span>
+      <h3 style="font-size:19px; font-weight:700; margin-bottom:6px;">Add Money to Main Wallet</h3>
+      <p style="font-size:12.5px; color:var(--text-secondary); margin-bottom:16px;">Deposits are stored securely in your Main Wallet and available immediately for trading.</p>
+      <form onsubmit="submitAddMoney(event)">
+        <div class="form-group">
+          <label class="form-label">Amount (USD)</label>
+          <input type="number" id="deposit-amount-input" class="form-input mono" value="500" min="1" max="1000000" step="0.01" required />
+          <div style="display:flex; gap:6px; margin-top:8px;">
+            <button type="button" class="mw-tab" onclick="document.getElementById('deposit-amount-input').value=100">$100</button>
+            <button type="button" class="mw-tab" onclick="document.getElementById('deposit-amount-input').value=500">$500</button>
+            <button type="button" class="mw-tab" onclick="document.getElementById('deposit-amount-input').value=1000">$1,000</button>
+            <button type="button" class="mw-tab" onclick="document.getElementById('deposit-amount-input').value=5000">$5,000</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Payment Method</label>
+          <select id="deposit-method-input" class="form-input">
+            <option value="Instant UPI / Bank Transfer">Instant UPI / Bank Transfer</option>
+            <option value="Debit / Credit Card">Debit / Credit Card</option>
+            <option value="AWS Cloud Wire">AWS Cloud Wire</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%; padding:12px;">Deposit to Main Wallet</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <script>
+    // -----------------------------------------------------------------------
+    // Global Application State
+    // -----------------------------------------------------------------------
+    let currentUser = null;
+    let stocksList = [];
+    let stocksMap = {};
+    let indicesMap = {};
+    let selectedSymbol = 'AAPL';
+    let selectedDuration = '1M';
+    let orderSide = 'BUY';
+    let orderType = 'MARKET';
+    let sectorFilter = 'ALL';
+    let currentHistory = null;
+    let eventSource = null;
+    let currentView = 'home';
+
+    const fmtUSD = (v) => {
+      const num = Number(v || 0);
+      return (num < 0 ? '-$' : '$') + Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+
+    function showToast(msg, type = 'info') {
+      const stack = document.getElementById('toast-stack');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      const icon = type === 'success' ? '✅' : (type === 'error' ? '⚠️' : '⚡');
+      el.style.borderColor = type === 'success' ? 'rgba(16,185,129,0.45)' : (type === 'error' ? 'rgba(239,68,68,0.45)' : 'rgba(56,126,209,0.45)');
+      el.innerHTML = `<span>${icon}</span><span>${msg}</span>`;
+      stack.appendChild(el);
+      setTimeout(() => el.remove(), 4200);
+    }
+
+    // -----------------------------------------------------------------------
+    // Initialization & Session Bootstrap
+    // -----------------------------------------------------------------------
+    async function initApp() {
+      await Promise.all([fetchStatus(), fetchStocks(), fetchMe()]);
+      startRealTimeStream();
+      window.addEventListener('resize', () => {
+        if (currentHistory) drawChart(currentHistory);
+      });
+    }
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        document.getElementById('aws-mode-label').textContent = data.aws_note;
+      } catch (_) {}
+    }
+
+    async function fetchMe() {
+      try {
+        const res = await fetch('/api/me');
+        const data = await res.json();
+        if (data.authenticated && data.user) {
+          currentUser = data.user;
+          updateAuthUI();
+          navigateView('terminal');
+        } else {
+          currentUser = null;
+          updateAuthUI();
+          navigateView('home');
+        }
+      } catch (_) {}
+    }
+
+    async function fetchStocks() {
+      try {
+        const res = await fetch('/api/stocks');
+        const data = await res.json();
+        stocksList = data.stocks || [];
+        indicesMap = data.indices || {};
+        stocksMap = {};
+        stocksList.forEach(s => { stocksMap[s.symbol] = s; });
+
+        renderTopTicker();
+        renderHeaderIndices();
+        renderHomePreview();
+        renderWatchlist();
+        updateSelectedStockPanel();
+        loadStockHistory(selectedSymbol, selectedDuration);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Continuous Real-Time Data Fetching Unit (SSE + Automatic Fallback)
+    // -----------------------------------------------------------------------
+    function startRealTimeStream() {
+      if (eventSource) {
+        eventSource.close();
+      }
+      eventSource = new EventSource('/api/stream');
+      eventSource.onmessage = (evt) => {
+        try {
+          const payload = JSON.parse(evt.data);
+          if (payload.type === 'tick') {
+            applyLiveTicks(payload);
+          }
+        } catch (_) {}
+      };
+      eventSource.onerror = () => {
+        // Fallback periodic refresh if SSE momentarily drops
+        setTimeout(() => {
+          if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
+            fetchStocks();
+            startRealTimeStream();
+          }
+        }, 4000);
+      };
+    }
+
+    function applyLiveTicks(payload) {
+      if (payload.indices) {
+        indicesMap = payload.indices;
+        renderHeaderIndices();
+      }
+      const ticks = payload.ticks || {};
+      let selectedTicked = false;
+
+      for (const [sym, t] of Object.entries(ticks)) {
+        const st = stocksMap[sym];
+        if (!st) continue;
+        Object.assign(st, t);
+        if (sym === selectedSymbol) selectedTicked = true;
+
+        // Flash row in marketwatch if rendered
+        const pxEl = document.getElementById(`mw-px-${sym}`);
+        const chEl = document.getElementById(`mw-ch-${sym}`);
+        const rowEl = document.getElementById(`mw-row-${sym}`);
+        if (pxEl && chEl) {
+          pxEl.textContent = fmtUSD(st.price);
+          const sign = st.change_pct >= 0 ? '+' : '';
+          chEl.textContent = `${sign}${st.change_pct.toFixed(2)}%`;
+          pxEl.style.color = st.change >= 0 ? '#34d399' : '#f87171';
+          chEl.style.color = st.change >= 0 ? '#34d399' : '#f87171';
+          if (rowEl) {
+            rowEl.classList.remove('flash-up', 'flash-down');
+            void rowEl.offsetWidth;
+            rowEl.classList.add(t.direction === 'up' ? 'flash-up' : 'flash-down');
+          }
+        }
+      }
+
+      renderHomePreview();
+      if (selectedTicked) {
+        updateSelectedStockPanel(true);
+        if (currentHistory && currentHistory.points && currentHistory.points.length) {
+          currentHistory.points[currentHistory.points.length - 1].price = stocksMap[selectedSymbol].price;
+          drawChart(currentHistory);
+        }
+      }
+      if (currentUser) {
+        recomputeLivePortfolio();
+      }
+    }
+
+    function recomputeLivePortfolio() {
+      if (!currentUser || !currentUser.holdings) return;
+      let inv = 0, curr = 0, dayPnl = 0;
+      for (const h of currentUser.holdings) {
+        const live = stocksMap[h.symbol];
+        if (live) {
+          h.ltp = live.price;
+          h.current_value = Number((h.quantity * live.price).toFixed(2));
+          h.pnl = Number((h.current_value - h.invested).toFixed(2));
+          h.pnl_pct = h.invested > 0 ? Number(((h.pnl / h.invested) * 100).toFixed(2)) : 0;
+          h.day_pnl = Number(((live.price - live.prev_close) * h.quantity).toFixed(2));
+        }
+        inv += h.invested;
+        curr += h.current_value;
+        dayPnl += h.day_pnl;
+      }
+      currentUser.invested_total = Number(inv.toFixed(2));
+      currentUser.current_total = Number(curr.toFixed(2));
+      currentUser.overall_pnl = Number((curr - inv).toFixed(2));
+      currentUser.day_pnl = Number(dayPnl.toFixed(2));
+
+      if (!document.getElementById('tab-dashboard').classList.contains('hidden')) renderDashboard();
+      if (!document.getElementById('tab-holdings').classList.contains('hidden')) renderHoldings();
+    }
+
+    // -----------------------------------------------------------------------
+    // Navigation & Auth UI
+    // -----------------------------------------------------------------------
+    function navigateView(view) {
+      currentView = view;
+      if (view === 'terminal' && !currentUser) {
+        openAuthModal('login');
+        return;
+      }
+      document.getElementById('view-home').classList.toggle('hidden', view !== 'home');
+      document.getElementById('view-terminal').classList.toggle('hidden', view !== 'terminal');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        if (view === 'home') btn.classList.toggle('active', btn.dataset.tab === 'home');
+      });
+      if (view === 'terminal' && currentHistory) {
+        setTimeout(() => drawChart(currentHistory), 40);
+      }
+    }
+
+    function switchTerminalTab(tabName) {
+      navigateView('terminal');
+      ['terminal', 'dashboard', 'holdings', 'orders', 'funds'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      if (tabName === 'terminal' && currentHistory) setTimeout(() => drawChart(currentHistory), 30);
+      if (tabName === 'dashboard') renderDashboard();
+      if (tabName === 'holdings') renderHoldings();
+      if (tabName === 'orders') renderOrders();
+      if (tabName === 'funds') renderFunds();
+    }
+
+    function updateAuthUI() {
+      const isAuth = Boolean(currentUser);
+      document.getElementById('guest-actions').classList.toggle('hidden', isAuth);
+      document.getElementById('user-actions').classList.toggle('hidden', !isAuth);
+      document.getElementById('auth-nav-links').classList.toggle('hidden', !isAuth);
+
+      const heroPri = document.getElementById('hero-cta-primary');
+      const heroSec = document.getElementById('hero-cta-secondary');
+      if (isAuth) {
+        heroPri.textContent = 'Open Trading Terminal →';
+        heroSec.classList.add('hidden');
+        document.getElementById('nav-username').textContent = currentUser.username;
+        document.getElementById('nav-main-wallet').textContent = fmtUSD(currentUser.main_wallet);
+        document.getElementById('nav-bonus-wallet').textContent = fmtUSD(currentUser.bonus_wallet);
+        document.getElementById('ticket-main-bal').textContent = fmtUSD(currentUser.main_wallet);
+        document.getElementById('ticket-bonus-bal').textContent = fmtUSD(currentUser.bonus_wallet);
+        updateOrderCalculation();
+        renderDashboard();
+        renderHoldings();
+        renderOrders();
+        renderFunds();
+      } else {
+        heroPri.textContent = 'Create Free Account & Claim $100 Bonus';
+        heroSec.classList.remove('hidden');
+      }
+    }
+
+    function handleHeroPrimary() {
+      if (currentUser) switchTerminalTab('terminal');
+      else openAuthModal('signup');
+    }
+
+    function toggleHomeAuth(mode) {
+      document.getElementById('home-signup-form').classList.toggle('hidden', mode !== 'signup');
+      document.getElementById('home-login-form').classList.toggle('hidden', mode !== 'login');
+      document.getElementById('home-tab-signup').classList.toggle('active', mode === 'signup');
+      document.getElementById('home-tab-login').classList.toggle('active', mode === 'login');
+    }
+
+    function openAuthModal(mode = 'login') {
+      document.getElementById('auth-modal').classList.remove('hidden');
+      switchAuthModalMode(mode);
+    }
+
+    function closeAuthModal() {
+      document.getElementById('auth-modal').classList.add('hidden');
+    }
+
+    function switchAuthModalMode(mode) {
+      document.getElementById('modal-login-form').classList.toggle('hidden', mode !== 'login');
+      document.getElementById('modal-signup-form').classList.toggle('hidden', mode !== 'signup');
+      document.getElementById('modal-tab-login').className = mode === 'login' ? 'btn btn-primary' : 'btn btn-outline';
+      document.getElementById('modal-tab-signup').className = mode === 'signup' ? 'btn btn-primary' : 'btn btn-outline';
+    }
+
+    async function submitSignup(e, source) {
+      e.preventDefault();
+      const prefix = source === 'home' ? 'home-su' : 'modal-su';
+      const errEl = document.getElementById(`${prefix}-err`);
+      errEl.classList.add('hidden');
+
+      const username = document.getElementById(`${prefix}-username`).value.trim();
+      const email = document.getElementById(`${prefix}-email`).value.trim();
+      const password = document.getElementById(`${prefix}-password`).value;
+
+      try {
+        const res = await fetch('/api/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, email, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = data.error || 'Signup failed';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        currentUser = data.user;
+        closeAuthModal();
+        updateAuthUI();
+        renderWatchlist();
+        switchTerminalTab('terminal');
+        showToast(data.message, 'success');
+      } catch (err) {
+        errEl.textContent = 'Network error. Please try again.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    async function submitLogin(e, source) {
+      e.preventDefault();
+      const prefix = source === 'home' ? 'home-li' : 'modal-li';
+      const errEl = document.getElementById(`${prefix}-err`);
+      errEl.classList.add('hidden');
+
+      const email = document.getElementById(`${prefix}-email`).value.trim();
+      const password = document.getElementById(`${prefix}-password`).value;
+
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = data.error || 'Login failed';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        currentUser = data.user;
+        closeAuthModal();
+        updateAuthUI();
+        renderWatchlist();
+        switchTerminalTab('terminal');
+        showToast(data.message, 'success');
+      } catch (err) {
+        errEl.textContent = 'Network error. Please try again.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    async function logoutUser() {
+      await fetch('/api/logout', { method: 'POST' });
+      currentUser = null;
+      updateAuthUI();
+      navigateView('home');
+      showToast('Logged out cleanly.', 'info');
+    }
+
+    // -----------------------------------------------------------------------
+    // Ticker, Indices & Home Live Preview Rendering
+    // -----------------------------------------------------------------------
+    function renderTopTicker() {
+      const items = stocksList.slice(0, 18).map(st => {
+        const color = st.change >= 0 ? '#34d399' : '#f87171';
+        const sign = st.change >= 0 ? '+' : '';
+        return `<span class="mono" style="cursor:pointer;" onclick="selectStock('${st.symbol}')">
+          <strong style="color:#e2e8f0">${st.symbol}</strong>
+          <span style="color:#94a3b8; margin-left:4px;">${fmtUSD(st.price)}</span>
+          <span style="color:${color}; margin-left:4px;">${sign}${st.change_pct.toFixed(2)}%</span>
+        </span>`;
+      }).join('');
+      document.getElementById('top-ticker-track').innerHTML = items + items;
+    }
+
+    function renderHeaderIndices() {
+      const html = Object.values(indicesMap).map(idx => {
+        const color = idx.change >= 0 ? '#34d399' : '#f87171';
+        const sign = idx.change >= 0 ? '+' : '';
+        return `<div>
+          <span style="color:var(--text-muted); font-weight:600; font-size:11px;">${idx.name}</span>
+          <span style="color:#fff; font-weight:700; margin-left:4px;">${idx.price.toLocaleString('en-US', {maximumFractionDigits:2})}</span>
+          <span style="color:${color}; font-size:11px; margin-left:3px;">${sign}${idx.change_pct.toFixed(2)}%</span>
+        </div>`;
+      }).join('');
+      document.getElementById('header-indices').innerHTML = html;
+    }
+
+    function renderHomePreview() {
+      const featured = ['NVDA', 'AAPL', 'MSFT', 'TSLA', 'GOOGL', 'AMZN'];
+      const el = document.getElementById('home-live-preview');
+      if (!el) return;
+      el.innerHTML = featured.map(sym => {
+        const st = stocksMap[sym];
+        if (!st) return '';
+        const color = st.change >= 0 ? '#34d399' : '#f87171';
+        const sign = st.change >= 0 ? '+' : '';
+        return `<div style="background:#080c14; border:1px solid var(--border); border-radius:9px; padding:9px 11px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div style="font-weight:700; font-size:12.5px;">${st.symbol}</div>
+            <div style="font-size:10.5px; color:var(--text-muted);">${st.exchange}</div>
+          </div>
+          <div style="text-align:right;" class="mono">
+            <div style="font-weight:700; font-size:12.5px;">${fmtUSD(st.price)}</div>
+            <div style="font-size:11px; color:${color};">${sign}${st.change_pct.toFixed(2)}%</div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // -----------------------------------------------------------------------
+    // MarketWatch Search & Filtering
+    // -----------------------------------------------------------------------
+    function setSectorFilter(sector) {
+      sectorFilter = sector;
+      document.querySelectorAll('#sector-tabs .mw-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.sector === sector);
+      });
+      renderWatchlist();
+    }
+
+    function renderWatchlist() {
+      const q = (document.getElementById('stock-search-input').value || '').trim().toLowerCase();
+      const userWl = currentUser?.watchlist || [];
+
+      const filtered = stocksList.filter(st => {
+        if (q) {
+          const match = st.symbol.toLowerCase().includes(q) || st.name.toLowerCase().includes(q) || st.sector.toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        if (sectorFilter === 'WATCHLIST') return userWl.includes(st.symbol);
+        if (sectorFilter === 'TECH') return ['Technology', 'Semiconductors', 'Cloud & Software', 'AI & Data', 'Cybersecurity', 'Social & AI', 'E-Commerce & Cloud'].includes(st.sector);
+        if (sectorFilter === 'FINANCE') return ['Finance', 'Fintech', 'Crypto & Fintech', 'Conglomerate'].includes(st.sector);
+        if (sectorFilter === 'HEALTH') return st.sector === 'Healthcare';
+        if (sectorFilter === 'NSE') return st.exchange === 'NSE';
+        return true;
+      });
+
+      const listEl = document.getElementById('marketwatch-list');
+      if (!filtered.length) {
+        listEl.innerHTML = `<div style="padding:24px; text-align:center; color:var(--text-muted); font-size:13px;">No matching stocks found.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(st => {
+        const isPos = st.change >= 0;
+        const color = isPos ? '#34d399' : '#f87171';
+        const sign = isPos ? '+' : '';
+        const isSel = st.symbol === selectedSymbol;
+        const starred = userWl.includes(st.symbol);
+        return `<div id="mw-row-${st.symbol}" class="mw-row ${isSel ? 'selected' : ''}" onclick="selectStock('${st.symbol}')">
+          <div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span style="font-weight:700; font-size:13px; color:${isSel ? '#60a5fa' : '#f1f5f9'};">${st.symbol}</span>
+              <span style="font-size:10px; color:var(--text-muted); background:rgba(255,255,255,0.05); padding:1px 5px; border-radius:4px;">${st.exchange}</span>
+            </div>
+            <div style="font-size:11px; color:var(--text-muted); max-width:165px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${st.name}</div>
+          </div>
+          <div style="text-align:right;" class="mono">
+            <div id="mw-px-${st.symbol}" style="font-size:13px; font-weight:700; color:${color};">${fmtUSD(st.price)}</div>
+            <div id="mw-ch-${st.symbol}" style="font-size:11px; color:${color};">${sign}${st.change_pct.toFixed(2)}%</div>
+          </div>
+          <div class="mw-actions" onclick="event.stopPropagation()">
+            <button class="mini-btn" style="background:#2563eb;" title="Buy ${st.symbol}" onclick="quickOpenTrade('${st.symbol}', 'BUY')">B</button>
+            <button class="mini-btn" style="background:#ef4444;" title="Sell ${st.symbol}" onclick="quickOpenTrade('${st.symbol}', 'SELL')">S</button>
+            <button class="mini-btn" style="background:#1e293b; color:${starred ? '#fbbf24' : '#94a3b8'};" title="Toggle Watchlist" onclick="toggleWatchlist('${st.symbol}')">★</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function selectStock(symbol, sideOverride = null) {
+      selectedSymbol = symbol;
+      if (sideOverride) setOrderSide(sideOverride);
+      renderWatchlist();
+      updateSelectedStockPanel();
+      loadStockHistory(symbol, selectedDuration);
+      if (currentView === 'terminal') {
+        switchTerminalTab('terminal');
+      }
+    }
+
+    function quickOpenTrade(symbol, side) {
+      selectStock(symbol, side);
+      document.getElementById('order-qty-input').focus();
+    }
+
+    async function toggleWatchlist(symbol) {
+      if (!currentUser) return openAuthModal('login');
+      const res = await fetch('/api/watchlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ symbol, action: 'toggle' }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        currentUser.watchlist = data.watchlist;
+        renderWatchlist();
+        updateSelectedStockPanel();
+      }
+    }
+
+    function updateSelectedStockPanel(fromTick = false) {
+      const st = stocksMap[selectedSymbol];
+      if (!st) return;
+
+      const isPos = st.change >= 0;
+      const color = isPos ? '#34d399' : '#f87171';
+      const sign = isPos ? '+' : '';
+
+      document.getElementById('sel-symbol').textContent = st.symbol;
+      document.getElementById('sel-exchange').textContent = st.exchange;
+      document.getElementById('sel-sector').textContent = st.sector;
+      document.getElementById('sel-name').textContent = st.name;
+
+      const pxEl = document.getElementById('sel-price');
+      pxEl.textContent = fmtUSD(st.price);
+      pxEl.style.color = color;
+      document.getElementById('sel-change').textContent = `${sign}${fmtUSD(st.change)} (${sign}${st.change_pct.toFixed(2)}%) Today`;
+      document.getElementById('sel-change').style.color = color;
+
+      document.getElementById('stat-high').textContent = fmtUSD(st.high);
+      document.getElementById('stat-low').textContent = fmtUSD(st.low);
+      document.getElementById('stat-cap').textContent = st.market_cap;
+      document.getElementById('stat-pe').textContent = st.pe > 0 ? st.pe.toFixed(1) : 'N/A';
+      document.getElementById('stat-vol').textContent = (st.volume / 1e6).toFixed(2) + 'M';
+
+      document.getElementById('depth-symbol').textContent = st.symbol;
+      document.getElementById('depth-bid').textContent = fmtUSD(st.bid);
+      document.getElementById('depth-ask').textContent = fmtUSD(st.ask);
+
+      const starred = (currentUser?.watchlist || []).includes(st.symbol);
+      const starBtn = document.getElementById('sel-star-btn');
+      starBtn.textContent = starred ? '★ Watchlisted' : '☆ Add Watchlist';
+      starBtn.style.color = starred ? '#fbbf24' : 'var(--text-primary)';
+
+      const owned = getOwnedQty(st.symbol);
+      document.getElementById('depth-owned').textContent = `${owned} shares`;
+      document.getElementById('ticket-owned-hint').textContent = `Owned: ${owned}`;
+
+      if (!fromTick) {
+        document.getElementById('ticket-title').textContent = `${orderSide === 'BUY' ? 'Buy' : 'Sell'} ${st.symbol}`;
+        document.getElementById('ticket-subtitle').textContent = `${st.name} • ${st.exchange}`;
+      }
+      document.getElementById('ticket-unit-price').textContent = fmtUSD(st.price);
+      updateOrderCalculation();
+    }
+
+    function getOwnedQty(symbol) {
+      if (!currentUser || !currentUser.holdings) return 0;
+      const found = currentUser.holdings.find(h => h.symbol === symbol);
+      return found ? Number(found.quantity) : 0;
+    }
+
+    function getOwnedHolding(symbol) {
+      if (!currentUser || !currentUser.holdings) return null;
+      return currentUser.holdings.find(h => h.symbol === symbol) || null;
+    }
+
+    // -----------------------------------------------------------------------
+    // Growth & Downfall Chart Engine (1W, 1M, 1Y, 5Y)
+    // -----------------------------------------------------------------------
+    function setChartDuration(dur) {
+      selectedDuration = dur;
+      document.querySelectorAll('.duration-bar .dur-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.dur === dur);
+      });
+      loadStockHistory(selectedSymbol, dur);
+    }
+
+    async function loadStockHistory(symbol, duration) {
+      try {
+        const res = await fetch(`/api/stock/${encodeURIComponent(symbol)}/history?duration=${duration}`);
+        const data = await res.json();
+        currentHistory = data;
+        updateHistorySummary(data);
+        drawChart(data);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function updateHistorySummary(hist) {
+      const badge = document.getElementById('chart-trend-badge');
+      const isGrowth = hist.change >= 0;
+      const sign = isGrowth ? '+' : '';
+      badge.className = isGrowth ? 'badge badge-green' : 'badge badge-red';
+      badge.textContent = `${isGrowth ? '▲ GROWTH' : '▼ DOWNFALL'} ${sign}${fmtUSD(hist.change)} (${sign}${hist.change_pct.toFixed(2)}%) • ${hist.duration}`;
+      document.getElementById('chart-source-label').textContent = `Source: ${hist.source}`;
+      document.getElementById('stat-period-label').textContent = `${hist.duration} RANGE`;
+      document.getElementById('stat-period-range').textContent = `${fmtUSD(hist.low)} - ${fmtUSD(hist.high)}`;
+    }
+
+    function drawChart(hist, hoverIdx = -1) {
+      const canvas = document.getElementById('stockChart');
+      if (!canvas || !hist || !hist.points || hist.points.length < 2) return;
+
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(300, rect.width);
+      const h = Math.max(240, rect.height);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const pts = hist.points;
+      const prices = pts.map(p => p.price);
+      const minPx = Math.min(...prices);
+      const maxPx = Math.max(...prices);
+      const padRange = (maxPx - minPx) * 0.14 || maxPx * 0.05;
+      const yMin = minPx - padRange;
+      const yMax = maxPx + padRange;
+
+      const padL = 16, padR = 66, padT = 22, padB = 30;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      const xFor = (i) => padL + (i / (pts.length - 1)) * plotW;
+      const yFor = (val) => padT + (1 - (val - yMin) / (yMax - yMin)) * plotH;
+
+      const isGrowth = hist.change >= 0;
+      const strokeColor = isGrowth ? '#10b981' : '#ef4444';
+      const fillTop = isGrowth ? 'rgba(16, 185, 129, 0.30)' : 'rgba(239, 68, 68, 0.28)';
+      const fillBot = isGrowth ? 'rgba(16, 185, 129, 0.01)' : 'rgba(239, 68, 68, 0.01)';
+
+      // Horizontal Grid & Right Y-Axis Labels
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      for (let g = 0; g <= 4; g++) {
+        const y = padT + (g / 4) * plotH;
+        const val = yMax - (g / 4) * (yMax - yMin);
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.fillText('$' + val.toFixed(2), w - padR + 8, y + 4);
+      }
+
+      // Baseline Start Price Dashed Line
+      const startY = yFor(pts[0].price);
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+      ctx.beginPath();
+      ctx.moveTo(padL, startY);
+      ctx.lineTo(w - padR, startY);
+      ctx.stroke();
+      ctx.restore();
+
+      // Area Fill
+      const grad = ctx.createLinearGradient(0, padT, 0, h - padB);
+      grad.addColorStop(0, fillTop);
+      grad.addColorStop(1, fillBot);
+
+      ctx.beginPath();
+      ctx.moveTo(xFor(0), yFor(pts[0].price));
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(xFor(i), yFor(pts[i].price));
+      }
+      ctx.lineTo(xFor(pts.length - 1), h - padB);
+      ctx.lineTo(xFor(0), h - padB);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Price Line
+      ctx.beginPath();
+      ctx.moveTo(xFor(0), yFor(pts[0].price));
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(xFor(i), yFor(pts[i].price));
+      }
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // X-Axis Time Labels
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'center';
+      const labelStep = Math.max(1, Math.floor(pts.length / 5));
+      for (let i = 0; i < pts.length; i += labelStep) {
+        ctx.fillText(pts[i].label, xFor(i), h - 9);
+      }
+
+      // Hover Crosshair
+      if (hoverIdx >= 0 && hoverIdx < pts.length) {
+        const hx = xFor(hoverIdx);
+        const hy = yFor(pts[hoverIdx].price);
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.beginPath();
+        ctx.moveTo(hx, padT);
+        ctx.lineTo(hx, h - padB);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+        ctx.fillStyle = strokeColor;
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    // Mouse Hover Tooltip on Chart
+    (function setupChartHover() {
+      const canvas = document.getElementById('stockChart');
+      const tooltip = document.getElementById('chart-tooltip');
+      canvas.addEventListener('mousemove', (e) => {
+        if (!currentHistory || !currentHistory.points || currentHistory.points.length < 2) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const padL = 16, padR = 66;
+        const plotW = rect.width - padL - padR;
+        const ratio = Math.min(1, Math.max(0, (x - padL) / plotW));
+        const idx = Math.round(ratio * (currentHistory.points.length - 1));
+        const pt = currentHistory.points[idx];
+        drawChart(currentHistory, idx);
+
+        const diff = pt.price - currentHistory.start_price;
+        const pct = currentHistory.start_price ? (diff / currentHistory.start_price) * 100 : 0;
+        const col = diff >= 0 ? '#34d399' : '#f87171';
+        tooltip.innerHTML = `<div style="color:var(--text-muted)">${pt.label}</div>
+          <div class="mono" style="font-weight:700; font-size:13px;">${fmtUSD(pt.price)}</div>
+          <div class="mono" style="color:${col}; font-size:11px;">${diff >= 0 ? '+' : ''}${pct.toFixed(2)}% vs start</div>`;
+        tooltip.style.left = Math.min(rect.width - 140, Math.max(12, x + 12)) + 'px';
+        tooltip.style.top = '16px';
+        tooltip.classList.remove('hidden');
+      });
+      canvas.addEventListener('mouseleave', () => {
+        tooltip.classList.add('hidden');
+        if (currentHistory) drawChart(currentHistory, -1);
+      });
+    })();
+
+    // -----------------------------------------------------------------------
+    // Buy & Sell Order Ticket Logic
+    // -----------------------------------------------------------------------
+    function setOrderSide(side) {
+      orderSide = side;
+      const buyBtn = document.getElementById('order-mode-buy');
+      const sellBtn = document.getElementById('order-mode-sell');
+      const execBtn = document.getElementById('execute-trade-btn');
+
+      if (side === 'BUY') {
+        buyBtn.className = 'btn btn-buy';
+        sellBtn.className = 'btn btn-outline';
+        sellBtn.style.borderColor = 'transparent';
+        execBtn.className = 'btn btn-buy';
+        document.getElementById('wallet-source-group').classList.remove('hidden');
+        document.getElementById('calc-sell-pnl').classList.add('hidden');
+        document.getElementById('calc-total-label').textContent = 'Total Amount to Buy';
+      } else {
+        sellBtn.className = 'btn btn-sell';
+        buyBtn.className = 'btn btn-outline';
+        buyBtn.style.borderColor = 'transparent';
+        execBtn.className = 'btn btn-sell';
+        document.getElementById('wallet-source-group').classList.add('hidden');
+        document.getElementById('calc-sell-pnl').classList.remove('hidden');
+        document.getElementById('calc-total-label').textContent = 'Amount You Will Receive';
+      }
+      const st = stocksMap[selectedSymbol];
+      if (st) {
+        document.getElementById('ticket-title').textContent = `${orderSide === 'BUY' ? 'Buy' : 'Sell'} ${st.symbol}`;
+      }
+      updateOrderCalculation();
+    }
+
+    function setOrderType(type) {
+      orderType = type;
+      document.getElementById('otype-market').classList.toggle('active', type === 'MARKET');
+      document.getElementById('otype-limit').classList.toggle('active', type === 'LIMIT');
+    }
+
+    function setOrderQty(q) {
+      document.getElementById('order-qty-input').value = q;
+      updateOrderCalculation();
+    }
+
+    function setMaxQty() {
+      const st = stocksMap[selectedSymbol];
+      if (!st || !currentUser) return;
+      if (orderSide === 'SELL') {
+        const owned = getOwnedQty(selectedSymbol);
+        document.getElementById('order-qty-input').value = Math.max(1, owned);
+      } else {
+        const src = document.getElementById('order-wallet-source').value;
+        let funds = currentUser.total_funds;
+        if (src === 'MAIN') funds = currentUser.main_wallet;
+        if (src === 'BONUS') funds = currentUser.bonus_wallet;
+        const maxQ = Math.max(1, Math.floor(funds / st.price));
+        document.getElementById('order-qty-input').value = maxQ;
+      }
+      updateOrderCalculation();
+    }
+
+    function updateOrderCalculation() {
+      const st = stocksMap[selectedSymbol];
+      if (!st) return;
+      const qty = Math.max(0, parseInt(document.getElementById('order-qty-input').value || '0', 10));
+      const total = qty * st.price;
+
+      document.getElementById('calc-unit-price').textContent = fmtUSD(st.price);
+      document.getElementById('calc-qty').textContent = `× ${qty}`;
+      document.getElementById('calc-total-amount').textContent = fmtUSD(total);
+      document.getElementById('execute-trade-btn').textContent = `${orderSide} ${qty || 0} ${st.symbol} • ${fmtUSD(total)}`;
+
+      if (orderSide === 'SELL') {
+        const h = getOwnedHolding(st.symbol);
+        const estPnl = h ? (st.price - h.avg_price) * qty : 0;
+        const pnlEl = document.getElementById('calc-sell-pnl-val');
+        pnlEl.textContent = `${estPnl >= 0 ? '+' : ''}${fmtUSD(estPnl)}`;
+        pnlEl.style.color = estPnl >= 0 ? '#34d399' : '#f87171';
+      }
+    }
+
+    async function executeTrade() {
+      if (!currentUser) return openAuthModal('login');
+      const qty = parseInt(document.getElementById('order-qty-input').value || '0', 10);
+      if (!qty || qty <= 0) {
+        return showToast('Please enter a valid stock quantity (minimum 1).', 'error');
+      }
+
+      const walletSource = document.getElementById('order-wallet-source').value;
+      try {
+        const res = await fetch('/api/trade', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            symbol: selectedSymbol,
+            side: orderSide,
+            quantity: qty,
+            order_type: orderType,
+            wallet_source: walletSource,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          return showToast(data.error || 'Trade execution failed.', 'error');
+        }
+        currentUser = data.user;
+        updateAuthUI();
+        updateSelectedStockPanel();
+        showToast(data.message, 'success');
+      } catch (err) {
+        showToast('Unable to execute order. Check connection.', 'error');
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Wallets & Add Money
+    // -----------------------------------------------------------------------
+    function openAddMoneyModal() {
+      if (!currentUser) return openAuthModal('login');
+      document.getElementById('add-money-modal').classList.remove('hidden');
+    }
+
+    function closeAddMoneyModal() {
+      document.getElementById('add-money-modal').classList.add('hidden');
+    }
+
+    async function submitAddMoney(e) {
+      e.preventDefault();
+      const amount = parseFloat(document.getElementById('deposit-amount-input').value || '0');
+      const method = document.getElementById('deposit-method-input').value;
+      await addMoneyToWallet(amount, method);
+      closeAddMoneyModal();
+    }
+
+    async function quickAddMoney(amount) {
+      await addMoneyToWallet(amount, 'Quick Cloud Deposit');
+    }
+
+    async function addMoneyToWallet(amount, method) {
+      try {
+        const res = await fetch('/api/wallet/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount, method }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          return showToast(data.error || 'Deposit failed.', 'error');
+        }
+        currentUser = data.user;
+        updateAuthUI();
+        showToast(data.message, 'success');
+      } catch (_) {
+        showToast('Deposit request failed.', 'error');
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Dashboard, Holdings, Orders, and Funds Renderers
+    // -----------------------------------------------------------------------
+    function renderDashboard() {
+      if (!currentUser) return;
+      document.getElementById('dash-curr-val').textContent = fmtUSD(currentUser.current_total);
+      document.getElementById('dash-invested').textContent = `Invested: ${fmtUSD(currentUser.invested_total)}`;
+      const ovEl = document.getElementById('dash-overall-pnl');
+      ovEl.textContent = `${currentUser.overall_pnl >= 0 ? '+' : ''}${fmtUSD(currentUser.overall_pnl)}`;
+      ovEl.style.color = currentUser.overall_pnl >= 0 ? '#34d399' : '#f87171';
+      document.getElementById('dash-day-pnl').textContent = `Day P&L: ${currentUser.day_pnl >= 0 ? '+' : ''}${fmtUSD(currentUser.day_pnl)}`;
+      document.getElementById('dash-main-wallet').textContent = fmtUSD(currentUser.main_wallet);
+      document.getElementById('dash-bonus-wallet').textContent = fmtUSD(currentUser.bonus_wallet);
+
+      const sorted = [...stocksList].sort((a, b) => b.change_pct - a.change_pct);
+      const gainers = sorted.slice(0, 6);
+      const losers = [...sorted].reverse().slice(0, 6);
+
+      const rowHTML = (st) => {
+        const col = st.change_pct >= 0 ? '#34d399' : '#f87171';
+        const sign = st.change_pct >= 0 ? '+' : '';
+        return `<div style="display:flex; justify-content:space-between; align-items:center; padding:9px 6px; border-bottom:1px solid rgba(255,255,255,0.05); cursor:pointer;" onclick="selectStock('${st.symbol}')">
+          <div>
+            <strong style="font-size:13px;">${st.symbol}</strong>
+            <div style="font-size:11px; color:var(--text-muted);">${st.name}</div>
+          </div>
+          <div class="mono" style="text-align:right;">
+            <div style="font-size:13px; font-weight:600;">${fmtUSD(st.price)}</div>
+            <div style="font-size:11.5px; color:${col};">${sign}${st.change_pct.toFixed(2)}%</div>
+          </div>
+        </div>`;
+      };
+      document.getElementById('dash-gainers').innerHTML = gainers.map(rowHTML).join('');
+      document.getElementById('dash-losers').innerHTML = losers.map(rowHTML).join('');
+    }
+
+    function renderHoldings() {
+      if (!currentUser) return;
+      const tbody = document.getElementById('holdings-tbody');
+      const holdings = currentUser.holdings || [];
+      if (!holdings.length) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:28px; color:var(--text-muted);">No stocks held yet. Select any stock in the MarketWatch and click BUY to start building your portfolio.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = holdings.map(h => {
+        const col = h.pnl >= 0 ? '#34d399' : '#f87171';
+        const sign = h.pnl >= 0 ? '+' : '';
+        return `<tr>
+          <td><strong>${h.symbol}</strong><div style="font-size:11px; color:var(--text-muted);">${h.name}</div></td>
+          <td class="mono">${h.quantity}</td>
+          <td class="mono">${fmtUSD(h.avg_price)}</td>
+          <td class="mono">${fmtUSD(h.ltp)}</td>
+          <td class="mono">${fmtUSD(h.invested)}</td>
+          <td class="mono" style="font-weight:700;">${fmtUSD(h.current_value)}</td>
+          <td class="mono" style="color:${col}; font-weight:700;">${sign}${fmtUSD(h.pnl)} (${sign}${h.pnl_pct.toFixed(2)}%)</td>
+          <td>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-buy" style="padding:5px 10px; font-size:11px;" onclick="quickOpenTrade('${h.symbol}', 'BUY')">Add</button>
+              <button class="btn btn-sell" style="padding:5px 10px; font-size:11px;" onclick="quickOpenTrade('${h.symbol}', 'SELL')">Sell</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderOrders() {
+      if (!currentUser) return;
+      const tbody = document.getElementById('orders-tbody');
+      const orders = currentUser.orders || [];
+      if (!orders.length) {
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:28px; color:var(--text-muted);">No executed orders yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = orders.map(o => {
+        const sideBadge = o.side === 'BUY' ? 'badge-blue' : 'badge-red';
+        const pnlColor = o.realized_pnl > 0 ? '#34d399' : (o.realized_pnl < 0 ? '#f87171' : 'var(--text-muted)');
+        return `<tr>
+          <td class="mono" style="font-size:11.5px; color:var(--text-secondary);">${o.order_id}</td>
+          <td class="mono" style="font-size:11.5px; color:var(--text-muted);">${(o.created_at || '').slice(0, 19).replace('T', ' ')}</td>
+          <td><strong>${o.symbol}</strong></td>
+          <td><span class="badge ${sideBadge}">${o.side}</span></td>
+          <td class="mono">${o.quantity}</td>
+          <td class="mono">${fmtUSD(o.price)}</td>
+          <td class="mono" style="font-weight:700;">${fmtUSD(o.total_amount)}</td>
+          <td style="font-size:12px;">${o.wallet_used}</td>
+          <td class="mono" style="color:${pnlColor};">${o.side === 'SELL' ? ((o.realized_pnl >= 0 ? '+' : '') + fmtUSD(o.realized_pnl)) : '-'}</td>
+          <td><span class="badge badge-green">${o.status}</span></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderFunds() {
+      if (!currentUser) return;
+      document.getElementById('funds-main-bal').textContent = fmtUSD(currentUser.main_wallet);
+      document.getElementById('funds-bonus-bal').textContent = fmtUSD(currentUser.bonus_wallet);
+      const tbody = document.getElementById('tx-tbody');
+      const txs = currentUser.transactions || [];
+      if (!txs.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">No transactions recorded.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = txs.map(t => {
+        const col = t.amount >= 0 ? '#34d399' : '#f87171';
+        const sign = t.amount >= 0 ? '+' : '';
+        return `<tr>
+          <td class="mono" style="font-size:11.5px; color:var(--text-secondary);">${t.tx_id}</td>
+          <td class="mono" style="font-size:11.5px; color:var(--text-muted);">${(t.created_at || '').slice(0, 19).replace('T', ' ')}</td>
+          <td><span class="badge badge-blue">${t.tx_type}</span></td>
+          <td style="font-size:12px; font-weight:600;">${t.wallet}</td>
+          <td class="mono" style="font-weight:700; color:${col};">${sign}${fmtUSD(t.amount)}</td>
+          <td style="font-size:12.5px; color:var(--text-secondary);">${t.description}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
